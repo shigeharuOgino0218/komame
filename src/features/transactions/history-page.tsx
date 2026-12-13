@@ -1,6 +1,6 @@
 import { PiggyBankIcon, PlusIcon } from "lucide-react"
 import * as React from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import { cn } from "cn"
 
@@ -36,6 +36,7 @@ export function HistoryPage() {
   const today = todayYmd()
 
   const deleteTransaction = useDeleteTransaction()
+  const navigate = useNavigate()
   const [selected, setSelected] = React.useState<HistoryItem>()
   const [sheetOpen, setSheetOpen] = React.useState(false)
 
@@ -126,6 +127,10 @@ export function HistoryPage() {
         item={selected}
         open={sheetOpen}
         onOpenChange={setSheetOpen}
+        onEdit={(item) => {
+          setSheetOpen(false)
+          void navigate(`/history/${item.id}/edit`)
+        }}
         onDelete={(item) => {
           setSheetOpen(false)
           deleteTransaction(item)

@@ -40,6 +40,13 @@ export function isDeposit(item: Pick<HistoryItem, "type">): boolean {
   return item.type === "income"
 }
 
+/** 今日・今週・今月の合計（予算の支出）に数えるか */
+export function countsTowardTotals(
+  item: Pick<HistoryItem, "type" | "funding">
+): boolean {
+  return item.type === "expense" && item.funding === "budget"
+}
+
 /**
  * 貯金残高の増減。貯金への追加は増え、貯金から払った支出は減る。
  * 予算から払った支出は残高に関係しないので 0
@@ -100,6 +107,14 @@ export function groupByDay(items: HistoryItem[]): HistoryDay[] {
     }
   }
   return days
+}
+
+/** 編集した行を、新しい利用日の位置に並べ直す */
+export function replaceInPages(
+  pages: HistoryItem[][],
+  item: HistoryItem
+): HistoryItem[][] {
+  return restoreToPages(removeFromPages(pages, item.id), item)
 }
 
 export function removeFromPages(

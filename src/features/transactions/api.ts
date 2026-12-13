@@ -33,3 +33,22 @@ export async function deleteTransaction(id: string) {
   const { error } = await supabase.from("transactions").delete().eq("id", id)
   if (error) throw error
 }
+
+/** 履歴から編集できる項目 */
+export type TransactionPatch = Pick<
+  NewTransaction,
+  | "amount"
+  | "occurred_on"
+  | "category_id"
+  | "payment_method_id"
+  | "memo"
+  | "funding"
+>
+
+export async function updateTransaction(id: string, patch: TransactionPatch) {
+  const { error } = await supabase
+    .from("transactions")
+    .update(patch)
+    .eq("id", id)
+  if (error) throw error
+}

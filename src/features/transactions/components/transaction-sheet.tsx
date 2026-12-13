@@ -1,4 +1,4 @@
-import { PiggyBankIcon, Trash2Icon } from "lucide-react"
+import { PencilIcon, PiggyBankIcon, Trash2Icon } from "lucide-react"
 import type * as React from "react"
 
 import { cn } from "cn"
@@ -21,12 +21,14 @@ export function TransactionSheet({
   item,
   open,
   onOpenChange,
+  onEdit,
   onDelete,
 }: {
   /** 閉じるアニメーション中も中身を出すため、閉じても直前の行を渡し続ける */
   item: HistoryItem | undefined
   open: boolean
   onOpenChange: (open: boolean) => void
+  onEdit: (item: HistoryItem) => void
   onDelete: (item: HistoryItem) => void
 }) {
   const deposit = item !== undefined && isDeposit(item)
@@ -86,7 +88,15 @@ export function TransactionSheet({
                 {formatDateTime(item.created_at)}
               </Detail>
             </dl>
-            <DrawerFooter className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <DrawerFooter className="grid grid-cols-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <Button
+                variant="secondary"
+                className="h-12 rounded-full text-base"
+                onClick={() => onEdit(item)}
+              >
+                <PencilIcon className="size-4" />
+                編集
+              </Button>
               <Button
                 variant="destructive"
                 className="h-12 rounded-full text-base"
