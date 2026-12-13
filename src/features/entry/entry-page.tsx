@@ -1,9 +1,6 @@
-import * as React from "react"
-
 import { Button } from "@/components/ui/button"
 import { hasEverSetBudget } from "@/features/budget/current-budget"
 import { useBudgets, useSavingsBalance } from "@/features/budget/queries"
-import type { DigitKey } from "@/features/entry/amount"
 import { AmountDisplay } from "@/features/entry/components/amount-display"
 import { CategoryChips } from "@/features/entry/components/category-chips"
 import { DateChip } from "@/features/entry/components/date-chip"
@@ -16,6 +13,7 @@ import {
   rememberPaymentMethod,
   useEntryForm,
 } from "@/features/entry/use-entry-form"
+import { useAmountKeyboard } from "@/features/entry/use-amount-keyboard"
 import { useSaveTransaction } from "@/features/transactions/use-save-transaction"
 import {
   useCategories,
@@ -24,19 +22,6 @@ import {
 } from "@/features/masters/queries"
 import { todayYmd } from "@/lib/date"
 import { uuid } from "@/lib/uuid"
-
-const DIGIT_KEYS = new Set<string>([
-  "0",
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-])
 
 export function EntryPage() {
   const householdId = useHouseholdId()
@@ -98,32 +83,12 @@ export function EntryPage() {
     dispatch({ type: "reset-after-save" })
   }
 
-  // PC のキーボードでも入力できるようにする（入力欄にフォーカスがあるときは除く）
-  const onKeyDown = React.useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement | null
-    if (target?.closest("input, textarea, select, [contenteditable='true']")) {
-      return
-    }
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-
-    if (DIGIT_KEYS.has(event.key)) {
-      dispatch({ type: "digit", key: event.key as DigitKey })
-    } else if (event.key === "Backspace") {
-      dispatch({ type: "backspace" })
-    } else if (event.key === "Escape") {
-      dispatch({ type: "clear" })
-    } else if (event.key === "Enter" && target?.tagName !== "BUTTON") {
-      handleSave()
-    } else {
-      return
-    }
-    event.preventDefault()
+  useAmountKeyboard({
+    onDigit: (key) => dispatch({ type: "digit", key }),
+    onBackspace: () => dispatch({ type: "backspace" }),
+    onClear: () => dispatch({ type: "clear" }),
+    onEnter: handleSave,
   })
-
-  React.useEffect(() => {
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
 
   return (
     <div className="mx-auto flex h-full max-w-md flex-col gap-2 px-4 pb-3 *:shrink-0">
