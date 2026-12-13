@@ -6,6 +6,7 @@ export type NewTransaction = Required<
     TablesInsert<"transactions">,
     | "id"
     | "household_id"
+    | "type"
     | "amount"
     | "occurred_on"
     | "category_id"

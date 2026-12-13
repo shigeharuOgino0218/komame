@@ -16,7 +16,7 @@ import {
   rememberPaymentMethod,
   useEntryForm,
 } from "@/features/entry/use-entry-form"
-import { useSaveTransaction } from "@/features/entry/use-save-transaction"
+import { useSaveTransaction } from "@/features/transactions/use-save-transaction"
 import {
   useCategories,
   useHouseholdId,
@@ -47,11 +47,12 @@ export function EntryPage() {
   const saveTransaction = useSaveTransaction()
   const today = todayYmd()
 
-  // 予算を一度も設定していない世帯には自由貯金を出さない
-  const showSavings = budgetRows !== undefined && hasEverSetBudget(budgetRows)
-  const { data: savingsBalance } = useSavingsBalance(householdId, {
-    enabled: showSavings,
-  })
+  // 予算を一度も設定しておらず、貯金に追加したこともない世帯には自由貯金を出さない
+  const { data: savingsBalance } = useSavingsBalance(householdId)
+  const showSavings =
+    budgetRows !== undefined &&
+    (hasEverSetBudget(budgetRows) ||
+      (savingsBalance !== undefined && savingsBalance !== 0))
   const fromSavings = showSavings && state.fromSavings
   const savingsShort =
     fromSavings &&
@@ -83,6 +84,7 @@ export function EntryPage() {
       {
         id: uuid(),
         household_id: householdId,
+        type: "expense",
         amount: state.amount,
         occurred_on: state.date ?? todayYmd(),
         category_id: state.categoryId,

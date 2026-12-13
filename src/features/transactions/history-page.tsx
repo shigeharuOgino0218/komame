@@ -1,12 +1,21 @@
+import { PiggyBankIcon, PlusIcon } from "lucide-react"
 import * as React from "react"
 import { Link } from "react-router"
 
+import { cn } from "cn"
+
 import { BrandMark } from "@/components/brand-mark"
 import { PageHeader } from "@/components/page-header"
+import { SettingsLink } from "@/components/settings-link"
+import { buttonVariants } from "@/components/ui/button"
 import { MasterIcon } from "@/features/masters/master-icon"
 import { useHouseholdId } from "@/features/masters/queries"
 import { TransactionSheet } from "@/features/transactions/components/transaction-sheet"
-import { groupByDay, type HistoryItem } from "@/features/transactions/history"
+import {
+  groupByDay,
+  isDeposit,
+  type HistoryItem,
+} from "@/features/transactions/history"
 import { useHistory } from "@/features/transactions/queries"
 import { useDeleteTransaction } from "@/features/transactions/use-delete-transaction"
 import { formatDateLabel, todayYmd } from "@/lib/date"
@@ -32,7 +41,24 @@ export function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="履歴" />
+      <PageHeader
+        title="履歴"
+        action={
+          <div className="-mr-2 flex items-center gap-1">
+            <Link
+              to="/savings/deposit"
+              className={cn(
+                buttonVariants({ variant: "secondary", size: "sm" }),
+                "rounded-full text-primary"
+              )}
+            >
+              <PlusIcon />
+              貯金
+            </Link>
+            <SettingsLink />
+          </div>
+        }
+      />
       {isPending ? (
         <HistorySkeleton />
       ) : isError ? (
@@ -59,7 +85,16 @@ export function HistoryPage() {
             <section key={day.date}>
               <h2 className="sticky top-0 z-10 flex h-8 items-center justify-between bg-muted px-4 text-xs text-muted-foreground dark:bg-[color-mix(in_oklch,var(--muted)_25%,var(--background))]">
                 <span>{formatDateLabel(day.date, today)}</span>
-                <span className="tabular-nums">{formatYen(day.total)}</span>
+                <span className="flex gap-3 tabular-nums">
+                  {day.deposit > 0 && (
+                    <span className="text-primary">
+                      +{formatYen(day.deposit)}
+                    </span>
+                  )}
+                  {(day.total > 0 || day.deposit === 0) && (
+                    <span>{formatYen(day.total)}</span>
+                  )}
+                </span>
               </h2>
               <ul>
                 {day.items.map((item) => (
@@ -107,7 +142,11 @@ function HistoryRow({
   item: HistoryItem
   onSelect: () => void
 }) {
-  const sub = [item.memo, item.payment_method?.name].filter(Boolean).join("・")
+  const deposit = isDeposit(item)
+  const title = deposit ? "貯金に追加" : (item.category?.name ?? "未分類")
+  const sub = deposit
+    ? item.memo
+    : [item.memo, item.payment_method?.name].filter(Boolean).join("・")
 
   return (
     <button
@@ -115,24 +154,38 @@ function HistoryRow({
       className="flex h-14 w-full touch-manipulation items-center gap-3 px-4 text-left transition-colors active:bg-muted"
       onClick={onSelect}
     >
-      <MasterIcon
-        name={item.category?.icon ?? null}
-        className="size-5 shrink-0 text-muted-foreground"
-      />
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full",
+          deposit
+            ? "bg-primary/12 text-primary"
+            : "bg-muted text-muted-foreground"
+        )}
+      >
+        {deposit ? (
+          <PiggyBankIcon className="size-4.5" aria-hidden="true" />
+        ) : (
+          <MasterIcon name={item.category?.icon ?? null} className="size-4.5" />
+        )}
+      </span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm">
-          {item.category?.name ?? "未分類"}
-        </span>
+        <span className="truncate text-sm">{title}</span>
         {sub && (
           <span className="truncate text-xs text-muted-foreground">{sub}</span>
         )}
       </div>
-      {item.funding === "savings" && (
+      {!deposit && item.funding === "savings" && (
         <span className="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary">
-          貯金
+          貯金から
         </span>
       )}
-      <span className="shrink-0 text-sm font-medium tabular-nums">
+      <span
+        className={cn(
+          "shrink-0 text-sm font-medium tabular-nums",
+          deposit && "text-primary"
+        )}
+      >
+        {deposit ? "+" : "−"}
         {formatYen(item.amount)}
       </span>
     </button>

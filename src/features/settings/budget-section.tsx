@@ -25,8 +25,11 @@ const PERIODS: { period: BudgetPeriod; label: string }[] = [
 export function BudgetSection() {
   const householdId = useHouseholdId()
   const { data: rows } = useBudgets(householdId)
-  const everSet = rows !== undefined && hasEverSetBudget(rows)
-  const { data: balance } = useSavingsBalance(householdId, { enabled: everSet })
+  const { data: balance } = useSavingsBalance(householdId)
+  // 予算を設定したか、貯金に追加したことがあれば残高を出す
+  const showBalance =
+    rows !== undefined &&
+    (hasEverSetBudget(rows) || (balance !== undefined && balance !== 0))
   const setBudget = useSetBudget(householdId)
   const current = rows && currentBudgets(rows, todayYmd())
   // 保存に失敗したら入力を元の値に戻す
@@ -59,7 +62,7 @@ export function BudgetSection() {
             onCommit={(amount) => commit(period, amount)}
           />
         ))}
-        {everSet && (
+        {showBalance && (
           <div className="flex h-12 items-center justify-between px-4">
             <span className="text-sm">自由貯金</span>
             <span

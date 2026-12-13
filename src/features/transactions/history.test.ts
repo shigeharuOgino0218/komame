@@ -8,6 +8,7 @@ import {
   nextCursor,
   removeFromPages,
   restoreToPages,
+  savingsDelta,
   type HistoryItem,
 } from "@/features/transactions/history"
 
@@ -15,16 +16,18 @@ function item(
   id: string,
   occurred_on: string,
   created_at: string,
-  amount = 100
+  amount = 100,
+  type = "expense"
 ): HistoryItem {
   return {
     id,
     household_id: "h",
+    type,
     amount,
     occurred_on,
     created_at,
     memo: null,
-    funding: "budget",
+    funding: type === "income" ? "savings" : "budget",
     category_id: null,
     payment_method_id: null,
     category: null,
@@ -78,26 +81,42 @@ describe("nextCursor", () => {
 })
 
 describe("groupByDay", () => {
-  it("日ごとにまとめて合計する", () => {
+  it("日ごとにまとめ、支出と貯金への追加を別々に合計する", () => {
     const days = groupByDay([
       item("a", "2026-09-29", "2026-09-29T02:00:00+00:00", 300),
+      item("d", "2026-09-29", "2026-09-29T01:30:00+00:00", 50000, "income"),
       item("b", "2026-09-29", "2026-09-29T01:00:00+00:00", 200),
       item("c", "2026-09-27", "2026-09-27T01:00:00+00:00", 100),
     ])
     expect(
-      days.map(({ date, total, items }) => ({
+      days.map(({ date, total, deposit, items }) => ({
         date,
         total,
+        deposit,
         ids: items.map((row) => row.id),
       }))
     ).toEqual([
-      { date: "2026-09-29", total: 500, ids: ["a", "b"] },
-      { date: "2026-09-27", total: 100, ids: ["c"] },
+      { date: "2026-09-29", total: 500, deposit: 50000, ids: ["a", "d", "b"] },
+      { date: "2026-09-27", total: 100, deposit: 0, ids: ["c"] },
     ])
   })
 
   it("行がなければ空", () => {
     expect(groupByDay([])).toEqual([])
+  })
+})
+
+describe("savingsDelta", () => {
+  it("貯金への追加は増え、貯金からの支出は減り、予算の支出は変えない", () => {
+    expect(
+      savingsDelta({ type: "income", funding: "savings", amount: 500 })
+    ).toBe(500)
+    expect(
+      savingsDelta({ type: "expense", funding: "savings", amount: 500 })
+    ).toBe(-500)
+    expect(
+      savingsDelta({ type: "expense", funding: "budget", amount: 500 })
+    ).toBe(0)
   })
 })
 

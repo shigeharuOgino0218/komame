@@ -27,14 +27,11 @@ export function useBudgets(householdId: string | undefined) {
   })
 }
 
-export function useSavingsBalance(
-  householdId: string | undefined,
-  { enabled = true }: { enabled?: boolean } = {}
-) {
+export function useSavingsBalance(householdId: string | undefined) {
   return useQuery({
     queryKey: budgetKeys.savingsBalance(householdId!),
     queryFn: () => fetchSavingsBalance(householdId!),
-    enabled: householdId !== undefined && enabled,
+    enabled: householdId !== undefined,
   })
 }
 
@@ -60,7 +57,7 @@ export function useSetBudget(householdId: string | undefined) {
   })
 }
 
-/** 貯金から払った直後に残高へ即反映する（サーバー応答を待たない） */
+/** 貯金から払った・貯金に追加した直後に残高へ即反映する（サーバー応答を待たない） */
 export function adjustSavingsBalanceCache(
   queryClient: QueryClient,
   delta: number
