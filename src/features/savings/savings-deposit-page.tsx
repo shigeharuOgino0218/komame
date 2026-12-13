@@ -7,22 +7,17 @@ import { cn } from "cn"
 import { PageHeader } from "@/components/page-header"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useSavingsBalance } from "@/features/budget/queries"
-import {
-  appendDigit,
-  removeLastDigit,
-  type DigitKey,
-} from "@/features/entry/amount"
+import { appendDigit, removeLastDigit } from "@/features/entry/amount"
 import { AmountDisplay } from "@/features/entry/components/amount-display"
 import { DateChip } from "@/features/entry/components/date-chip"
 import { Keypad } from "@/features/entry/components/keypad"
 import { MemoField } from "@/features/entry/components/memo-field"
+import { useAmountKeyboard } from "@/features/entry/use-amount-keyboard"
 import { useHouseholdId } from "@/features/masters/queries"
 import { useSaveTransaction } from "@/features/transactions/use-save-transaction"
 import { todayYmd, type Ymd } from "@/lib/date"
 import { formatYen } from "@/lib/money"
 import { uuid } from "@/lib/uuid"
-
-const DIGIT_KEYS = new Set(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"])
 
 /** ボーナスなどを自由貯金に手動で追加する。履歴から開く */
 export function SavingsDepositPage() {
@@ -63,32 +58,12 @@ export function SavingsDepositPage() {
     void navigate("/history")
   }
 
-  // PC のキーボードでも入力できるようにする（入力欄にフォーカスがあるときは除く）
-  const onKeyDown = React.useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement | null
-    if (target?.closest("input, textarea, select, [contenteditable='true']")) {
-      return
-    }
-    if (event.metaKey || event.ctrlKey || event.altKey) return
-
-    if (DIGIT_KEYS.has(event.key)) {
-      setAmount((value) => appendDigit(value, event.key as DigitKey))
-    } else if (event.key === "Backspace") {
-      setAmount(removeLastDigit)
-    } else if (event.key === "Escape") {
-      setAmount(0)
-    } else if (event.key === "Enter" && target?.tagName !== "BUTTON") {
-      handleSave()
-    } else {
-      return
-    }
-    event.preventDefault()
+  useAmountKeyboard({
+    onDigit: (key) => setAmount((value) => appendDigit(value, key)),
+    onBackspace: () => setAmount(removeLastDigit),
+    onClear: () => setAmount(0),
+    onEnter: handleSave,
   })
-
-  React.useEffect(() => {
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [])
 
   return (
     <div className="mx-auto flex h-full max-w-md flex-col">

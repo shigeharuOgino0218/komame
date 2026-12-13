@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest"
 import {
   afterCursorFilter,
   compareHistory,
+  countsTowardTotals,
   groupByDay,
   HISTORY_PAGE_SIZE,
   nextCursor,
   removeFromPages,
+  replaceInPages,
   restoreToPages,
   savingsDelta,
   type HistoryItem,
@@ -138,5 +140,30 @@ describe("removeFromPages / restoreToPages", () => {
   it("読み込み済みの範囲より後ろの行は差し込まない", () => {
     const full = Array.from({ length: HISTORY_PAGE_SIZE }, () => a)
     expect(restoreToPages([full], c)).toEqual([full])
+  })
+})
+
+describe("replaceInPages", () => {
+  const a = item("a", "2026-09-29", "2026-09-29T02:00:00+00:00")
+  const b = item("b", "2026-09-28", "2026-09-28T02:00:00+00:00")
+  const c = item("c", "2026-09-27", "2026-09-27T02:00:00+00:00")
+
+  it("内容を差し替え、利用日が変わったら並べ直す", () => {
+    const edited = { ...c, amount: 999, occurred_on: "2026-09-30" }
+    expect(replaceInPages([[a, b, c]], edited)).toEqual([[edited, a, b]])
+  })
+})
+
+describe("countsTowardTotals", () => {
+  it("予算から払った支出だけ", () => {
+    expect(countsTowardTotals({ type: "expense", funding: "budget" })).toBe(
+      true
+    )
+    expect(countsTowardTotals({ type: "expense", funding: "savings" })).toBe(
+      false
+    )
+    expect(countsTowardTotals({ type: "income", funding: "savings" })).toBe(
+      false
+    )
   })
 })

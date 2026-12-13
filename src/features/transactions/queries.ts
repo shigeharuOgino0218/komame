@@ -1,6 +1,7 @@
 import {
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
   type InfiniteData,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -25,6 +26,7 @@ export const transactionKeys = {
   totals: (householdId: string, from: string, to: string) =>
     [...transactionKeys.all, "totals", householdId, from, to] as const,
   historyAll: ["transactions", "history"] as const,
+  detail: (id: string) => [...transactionKeys.all, "detail", id] as const,
   history: (householdId: string) =>
     [...transactionKeys.historyAll, householdId] as const,
 }
@@ -70,6 +72,9 @@ export function removeFromTotalsCache(queryClient: QueryClient, id: string) {
   )
 }
 
+const HISTORY_SELECT =
+  "id, household_id, type, amount, occurred_on, created_at, memo, funding, category_id, payment_method_id, category:categories(name, icon), payment_method:payment_methods(name, icon)"
+
 /** 世帯の支出と貯金への追加を新しい順に。カテゴリ・支払方法はアーカイブ済みでも名前を出すため JOIN で取る */
 export function useHistory(householdId: string | undefined) {
   return useInfiniteQuery({
@@ -77,9 +82,7 @@ export function useHistory(householdId: string | undefined) {
     queryFn: async ({ pageParam }): Promise<HistoryItem[]> => {
       let query = supabase
         .from("transactions")
-        .select(
-          "id, household_id, type, amount, occurred_on, created_at, memo, funding, category_id, payment_method_id, category:categories(name, icon), payment_method:payment_methods(name, icon)"
-        )
+        .select(HISTORY_SELECT)
         .eq("household_id", householdId!)
         .in("type", ["expense", "income"])
       if (pageParam) query = query.or(afterCursorFilter(pageParam))
@@ -106,4 +109,31 @@ export function updateHistoryCache(
     { queryKey: transactionKeys.historyAll },
     (data) => data && { ...data, pages: update(data.pages) }
   )
+}
+
+/** 1件の取引。履歴から開いたときは読み込み済みの行をそのまま使う */
+export function useTransaction(id: string) {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: transactionKeys.detail(id),
+    queryFn: async (): Promise<HistoryItem | null> => {
+      const { data, error } = await supabase
+        .from("transactions")
+        .select(HISTORY_SELECT)
+        .eq("id", id)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    },
+    initialData: () =>
+      queryClient
+        .getQueriesData<InfiniteData<HistoryItem[], unknown>>({
+          queryKey: transactionKeys.historyAll,
+        })
+        .flatMap(([, data]) => data?.pages.flat() ?? [])
+        .find((item) => item.id === id),
+    // 編集中にほかの画面の更新で書き換わらないよう、取り直さない
+    staleTime: Infinity,
+    gcTime: 0,
+  })
 }

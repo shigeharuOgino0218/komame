@@ -88,13 +88,19 @@ export function rememberPaymentMethod(id: string | null) {
   }
 }
 
-export function useEntryForm() {
-  return React.useReducer(reducer, undefined, () => ({
-    amount: 0,
-    categoryId: null,
-    paymentMethodId: readLastPaymentMethod(),
-    date: null,
-    memo: "",
-    fromSavings: false,
-  }))
+/** initial を渡すと、その内容から始める（履歴の編集） */
+export function useEntryForm(initial?: EntryState) {
+  return React.useReducer(
+    reducer,
+    initial,
+    (initial): EntryState =>
+      initial ?? {
+        amount: 0,
+        categoryId: null,
+        paymentMethodId: readLastPaymentMethod(),
+        date: null,
+        memo: "",
+        fromSavings: false,
+      }
+  )
 }
