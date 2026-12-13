@@ -70,7 +70,7 @@ export function removeFromTotalsCache(queryClient: QueryClient, id: string) {
   )
 }
 
-/** 世帯の支出を新しい順に。カテゴリ・支払方法はアーカイブ済みでも名前を出すため JOIN で取る */
+/** 世帯の支出と貯金への追加を新しい順に。カテゴリ・支払方法はアーカイブ済みでも名前を出すため JOIN で取る */
 export function useHistory(householdId: string | undefined) {
   return useInfiniteQuery({
     queryKey: transactionKeys.history(householdId!),
@@ -78,10 +78,10 @@ export function useHistory(householdId: string | undefined) {
       let query = supabase
         .from("transactions")
         .select(
-          "id, household_id, amount, occurred_on, created_at, memo, funding, category_id, payment_method_id, category:categories(name, icon), payment_method:payment_methods(name, icon)"
+          "id, household_id, type, amount, occurred_on, created_at, memo, funding, category_id, payment_method_id, category:categories(name, icon), payment_method:payment_methods(name, icon)"
         )
         .eq("household_id", householdId!)
-        .eq("type", "expense")
+        .in("type", ["expense", "income"])
       if (pageParam) query = query.or(afterCursorFilter(pageParam))
       const { data, error } = await query
         .order("occurred_on", { ascending: false })

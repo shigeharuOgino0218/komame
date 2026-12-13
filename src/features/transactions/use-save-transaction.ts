@@ -12,9 +12,17 @@ import {
   type NewTransaction,
 } from "@/features/transactions/api"
 import {
+  isDeposit,
+  removeFromPages,
+  restoreToPages,
+  savingsDelta,
+  type HistoryItem,
+} from "@/features/transactions/history"
+import {
   addToTotalsCache,
   removeFromTotalsCache,
   transactionKeys,
+  updateHistoryCache,
 } from "@/features/transactions/queries"
 import { formatYen } from "@/lib/money"
 
@@ -32,7 +40,16 @@ export function useSaveTransaction() {
   const queryClient = useQueryClient()
 
   return React.useCallback(
-    (input: NewTransaction, description: string) => {
+    (
+      input: NewTransaction,
+      description: string,
+      {
+        historyItem,
+      }: {
+        /** 履歴を表示中に保存するときに渡すと、履歴にもすぐ差し込む */
+        historyItem?: HistoryItem
+      } = {}
+    ) => {
       const invalidate = () =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
@@ -41,20 +58,30 @@ export function useSaveTransaction() {
           }),
         ])
 
-      // 予算から払った支出は合計へ、貯金から払った支出は残高へ即反映する
-      const fromSavings = input.funding === "savings"
+      // 予算から払った支出は合計へ、貯金の出し入れは残高へ即反映する
+      const delta = savingsDelta(input)
       const applyToCache = () => {
-        if (fromSavings) {
-          adjustSavingsBalanceCache(queryClient, -input.amount)
+        if (delta !== 0) {
+          adjustSavingsBalanceCache(queryClient, delta)
         } else {
           addToTotalsCache(queryClient, input)
         }
+        if (historyItem) {
+          updateHistoryCache(queryClient, (pages) =>
+            restoreToPages(pages, historyItem)
+          )
+        }
       }
       const revertCache = () => {
-        if (fromSavings) {
-          adjustSavingsBalanceCache(queryClient, input.amount)
+        if (delta !== 0) {
+          adjustSavingsBalanceCache(queryClient, -delta)
         } else {
           removeFromTotalsCache(queryClient, input.id)
+        }
+        if (historyItem) {
+          updateHistoryCache(queryClient, (pages) =>
+            removeFromPages(pages, input.id)
+          )
         }
       }
 
@@ -72,17 +99,22 @@ export function useSaveTransaction() {
         }
       }
 
+      const verb = isDeposit(input) ? "を貯金に追加" : "を記録"
+
       const save = () => {
         undoneIds.delete(input.id)
         applyToCache()
-        toast.success(`${formatYen(input.amount)} を記録`, {
+        toast.success(`${formatYen(input.amount)} ${verb}`, {
           id: input.id,
           description,
           duration: UNDO_DURATION_MS,
           action: { label: "取り消す", onClick: () => void undo() },
         })
 
-        const request = insertTransaction(input)
+        const request = insertTransaction({
+          ...input,
+          created_at: historyItem?.created_at,
+        })
         pendingInserts.set(input.id, request)
         request
           .then(() => invalidate())

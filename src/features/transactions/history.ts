@@ -7,6 +7,8 @@ type Master = { name: string; icon: string | null }
 export type HistoryItem = {
   id: string
   household_id: string
+  /** expense = 支出、income = 貯金への追加（funding = 'savings'） */
+  type: string
   amount: number
   occurred_on: Ymd
   created_at: string
@@ -24,7 +26,30 @@ export type HistoryCursor = Pick<
   "occurred_on" | "created_at" | "id"
 >
 
-export type HistoryDay = { date: Ymd; total: number; items: HistoryItem[] }
+export type HistoryDay = {
+  date: Ymd
+  /** 支出の合計 */
+  total: number
+  /** 貯金への追加の合計 */
+  deposit: number
+  items: HistoryItem[]
+}
+
+/** 貯金への追加か（それ以外は支出） */
+export function isDeposit(item: Pick<HistoryItem, "type">): boolean {
+  return item.type === "income"
+}
+
+/**
+ * 貯金残高の増減。貯金への追加は増え、貯金から払った支出は減る。
+ * 予算から払った支出は残高に関係しないので 0
+ */
+export function savingsDelta(
+  item: Pick<HistoryItem, "type" | "funding" | "amount">
+): number {
+  if (item.funding !== "savings") return 0
+  return isDeposit(item) ? item.amount : -item.amount
+}
 
 /** 並び順どおり a が b より前なら負 */
 export function compareHistory(a: HistoryCursor, b: HistoryCursor): number {
@@ -62,12 +87,16 @@ export function nextCursor(page: HistoryItem[]): HistoryCursor | undefined {
 export function groupByDay(items: HistoryItem[]): HistoryDay[] {
   const days: HistoryDay[] = []
   for (const item of items) {
-    const last = days[days.length - 1]
-    if (last?.date === item.occurred_on) {
-      last.items.push(item)
-      last.total += item.amount
+    let day = days[days.length - 1]
+    if (day?.date !== item.occurred_on) {
+      day = { date: item.occurred_on, total: 0, deposit: 0, items: [] }
+      days.push(day)
+    }
+    day.items.push(item)
+    if (isDeposit(item)) {
+      day.deposit += item.amount
     } else {
-      days.push({ date: item.occurred_on, total: item.amount, items: [item] })
+      day.total += item.amount
     }
   }
   return days

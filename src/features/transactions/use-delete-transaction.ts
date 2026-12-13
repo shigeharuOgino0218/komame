@@ -11,8 +11,10 @@ import {
   insertTransaction,
 } from "@/features/transactions/api"
 import {
+  isDeposit,
   removeFromPages,
   restoreToPages,
+  savingsDelta,
   type HistoryItem,
 } from "@/features/transactions/history"
 import {
@@ -44,21 +46,22 @@ export function useDeleteTransaction() {
           }),
         ])
 
-      const fromSavings = item.funding === "savings"
+      // 貯金の出し入れは残高を、予算から払った支出は合計を戻す
+      const delta = savingsDelta(item)
       const removeFromCache = () => {
         updateHistoryCache(queryClient, (pages) =>
           removeFromPages(pages, item.id)
         )
-        if (fromSavings) {
-          adjustSavingsBalanceCache(queryClient, item.amount)
+        if (delta !== 0) {
+          adjustSavingsBalanceCache(queryClient, -delta)
         } else {
           removeFromTotalsCache(queryClient, item.id)
         }
       }
       const restoreCache = () => {
         updateHistoryCache(queryClient, (pages) => restoreToPages(pages, item))
-        if (fromSavings) {
-          adjustSavingsBalanceCache(queryClient, -item.amount)
+        if (delta !== 0) {
+          adjustSavingsBalanceCache(queryClient, delta)
         } else {
           addToTotalsCache(queryClient, item)
         }
@@ -72,6 +75,7 @@ export function useDeleteTransaction() {
           await insertTransaction({
             id: item.id,
             household_id: item.household_id,
+            type: item.type,
             amount: item.amount,
             occurred_on: item.occurred_on,
             category_id: item.category_id,
@@ -92,7 +96,9 @@ export function useDeleteTransaction() {
       removeFromCache()
       toast(`${formatYen(item.amount)} を削除しました`, {
         id: item.id,
-        description: item.category?.name ?? "未分類",
+        description: isDeposit(item)
+          ? "貯金への追加"
+          : (item.category?.name ?? "未分類"),
         duration: UNDO_DURATION_MS,
         action: { label: "取り消す", onClick: () => void undo() },
       })

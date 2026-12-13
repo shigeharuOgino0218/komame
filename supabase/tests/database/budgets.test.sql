@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(18);
 
 -- A / B は RLS 用。H1〜H4 は残高のシナリオごとの世帯
 insert into auth.users (id, email, aud, role) values
@@ -43,8 +43,8 @@ select throws_ok(
   '23514', null, '予算は正の金額でなければならない');
 select throws_ok(
   $$ insert into public.transactions (household_id, type, amount, funding)
-     select a_household, 'income', 1000, 'savings' from ctx $$,
-  '23514', null, '自由貯金から払えるのは支出だけ');
+     select a_household, 'transfer', 1000, 'savings' from ctx $$,
+  '23514', null, '自由貯金に使えるのは支出（払う）と収入（追加する）だけ');
 
 -- ---------------------------------------------------------------------------
 -- H1: 週予算だけ。途中で金額を変更し、貯金からも払う
@@ -70,10 +70,11 @@ select is(
   14000, '週予算: 終わった週の余りを当時の予算で数え、貯金払いを引く');
 
 -- ---------------------------------------------------------------------------
--- H2: 月予算だけ。超過した月はマイナス
+-- H2: 月予算だけ。超過した月はマイナス。ボーナスを貯金に追加する
 --   2か月前 100,000 − 60,000 = 40,000
 --   先月    100,000 − 110,000 = −10,000
---   → 30,000
+--   貯金への追加 50,000（今月の日付でもすぐ数える。月の支出には入れない）
+--   → 80,000
 -- ---------------------------------------------------------------------------
 insert into public.budgets (household_id, period, effective_from, amount)
 select h2, 'month', (this_month - interval '2 month')::date, 100000 from ctx;
@@ -83,9 +84,12 @@ select h2, 60000, (this_month - interval '2 month')::date + 3 from ctx union all
 select h2, 110000, (this_month - interval '1 month')::date + 3 from ctx union all
 select h2, 5000, this_month from ctx;
 
+insert into public.transactions (household_id, type, amount, occurred_on, funding)
+select h2, 'income', 50000, this_month, 'savings' from ctx;
+
 select is(
   (select public.savings_balance(h2) from ctx),
-  30000, '月予算: 超過した月は余りをマイナスとして数える');
+  80000, '月予算: 超過した月は余りをマイナスとして数え、貯金への追加を足す');
 
 -- ---------------------------------------------------------------------------
 -- H3: 月予算の途中（先月の中旬）から週予算も設定
@@ -150,6 +154,10 @@ select lives_ok(
   $$ insert into public.transactions (household_id, amount, funding)
      select a_household, 500, 'savings' from ctx $$,
   'A は自由貯金から払った支出を登録できる');
+select lives_ok(
+  $$ insert into public.transactions (household_id, type, amount, funding)
+     select a_household, 'income', 30000, 'savings' from ctx $$,
+  'A は自由貯金に追加できる');
 select is(
   (select public.savings_balance(b_household) from ctx),
   0, 'A が B の世帯の残高を求めても RLS により何も集計されない');

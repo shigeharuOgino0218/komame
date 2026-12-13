@@ -1,5 +1,7 @@
-import { Trash2Icon } from "lucide-react"
+import { PiggyBankIcon, Trash2Icon } from "lucide-react"
 import type * as React from "react"
+
+import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -10,7 +12,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer"
 import { MasterIcon } from "@/features/masters/master-icon"
-import type { HistoryItem } from "@/features/transactions/history"
+import { isDeposit, type HistoryItem } from "@/features/transactions/history"
 import { formatDateLabel, formatDateTime } from "@/lib/date"
 import { formatYen } from "@/lib/money"
 
@@ -27,33 +29,52 @@ export function TransactionSheet({
   onOpenChange: (open: boolean) => void
   onDelete: (item: HistoryItem) => void
 }) {
+  const deposit = item !== undefined && isDeposit(item)
+
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerContent>
         {item && (
           <>
             <DrawerHeader className="items-center gap-2 pt-2">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <MasterIcon
-                  name={item.category?.icon ?? null}
-                  className="size-4"
-                />
-                {item.category?.name ?? "未分類"}
-              </span>
-              <DrawerTitle className="text-3xl font-semibold tabular-nums">
+              {deposit ? (
+                <span className="flex items-center gap-1.5 text-primary">
+                  <PiggyBankIcon className="size-4" aria-hidden="true" />
+                  貯金に追加
+                </span>
+              ) : (
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <MasterIcon
+                    name={item.category?.icon ?? null}
+                    className="size-4"
+                  />
+                  {item.category?.name ?? "未分類"}
+                </span>
+              )}
+              <DrawerTitle
+                className={cn(
+                  "text-3xl font-semibold tabular-nums",
+                  deposit && "text-primary"
+                )}
+              >
+                {deposit ? "+" : "−"}
                 {formatYen(item.amount)}
               </DrawerTitle>
             </DrawerHeader>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 p-4">
-              <Detail label="利用日">
+              <Detail label={deposit ? "日付" : "利用日"}>
                 {formatDateLabel(item.occurred_on)}
               </Detail>
-              <Detail label="支払方法">
-                {item.payment_method?.name ?? "未設定"}
-              </Detail>
-              <Detail label="支払元">
-                {item.funding === "savings" ? "貯金" : "予算"}
-              </Detail>
+              {!deposit && (
+                <>
+                  <Detail label="支払方法">
+                    {item.payment_method?.name ?? "未設定"}
+                  </Detail>
+                  <Detail label="支払元">
+                    {item.funding === "savings" ? "自由貯金" : "予算"}
+                  </Detail>
+                </>
+              )}
               {item.memo && (
                 <Detail label="メモ">
                   <span className="break-words whitespace-pre-wrap">
